@@ -1,0 +1,121 @@
+{
+  "Intro": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "We both saw the yarn."
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "We both called dibs."
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "We both forgot the brakes."
+    }
+  ],
+  "BobaBounce": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "I had the yarn cornered."
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "Then I found the loose end."
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "Now the whole room’s in play."
+    }
+  ],
+  "LunaLookout": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "I blinked at a firefly."
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "It blinked back."
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "I think we’re friends now."
+    }
+  ],
+  "TofuToast": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "Four pancakes. Two of us."
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "I did the math twice."
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "Three for me. One for you."
+    }
+  ],
+  "MintMochi": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "A flower just flew past me."
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "Wait. Flowers have feet?"
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "Oh, hello, little butterfly."
+    }
+  ],
+  "MapleCrumb": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "They asked me to judge the loaf."
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "Good crust. Excellent shape."
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "Still no paws. Nine out of ten."
+    }
+  ],
+  "AgentWhiskers": [
+    {
+      "start": 0,
+      "end": 2,
+      "text": "One blueberry. No bush."
+    },
+    {
+      "start": 2,
+      "end": 4,
+      "text": "I questioned the berry."
+    },
+    {
+      "start": 4,
+      "end": 6,
+      "text": "The bird knows something."
+    }
+  ]
+}

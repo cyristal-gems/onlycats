@@ -1,0 +1,306 @@
+{
+ "cats": [
+  {
+   "name": "SirLoafington",
+   "age": "7",
+   "bio": "Blue-gray British Shorthair, copper eyes, burgundy bow tie. He inherited a library chair and now judges loaf posture every Sunday. Loves roast chicken.",
+   "quote": "One visible paw. A regrettable deduction.",
+   "topic": "Home",
+   "traits": "Regal meticulous patient",
+   "alt": "Blue-gray shorthair wearing a burgundy bow tie beside books",
+   "birthday": "01-06"
+  },
+  {
+   "name": "OrangeBraincell",
+   "age": "2",
+   "bio": "Orange tabby with a white chin and startled green eyes. He moved into a shipping box and reviews its renovations after every delivery. Loves salmon flakes.",
+   "quote": "I added a door. The wall fell off.",
+   "topic": "Play",
+   "traits": "Curious chaotic inventive",
+   "alt": "Wide-eyed orange tabby peeking out of a cardboard box",
+   "birthday": "03-14"
+  },
+  {
+   "name": "VoidOfficial",
+   "age": "5",
+   "bio": "Sleek black cat with gold eyes and a purple collar. She hosts a nightly hide-and-seek photo challenge. A rattling treat tin gives her away.",
+   "quote": "There are two eyes in this photo. Good luck.",
+   "topic": "Play",
+   "traits": "Stealthy clever quiet",
+   "alt": "Black cat with golden eyes and a purple collar",
+   "birthday": "10-31"
+  },
+  {
+   "name": "PrincessFloof",
+   "age": "4",
+   "bio": "Blue-eyed white Persian with a pink bow. She tests velvet cushions and publishes a weekly ranking of sunny windows. Loves chicken mousse.",
+   "quote": "The east wing was lovely until 11.",
+   "topic": "Home",
+   "traits": "Elegant picky gentle",
+   "alt": "White Persian with blue eyes and a pink bow",
+   "birthday": "04-06"
+  },
+  {
+   "name": "BigChonk",
+   "age": "6",
+   "bio": "Round ginger-and-white critic in a green gingham bib. He grades dinner on aroma, texture and how soon it happens again. Loves tuna.",
+   "quote": "Excellent first course. Where’s the rest?",
+   "topic": "Food",
+   "traits": "Hungry bold honest",
+   "alt": "Ginger and white cat in a green checked bib",
+   "birthday": "11-17"
+  },
+  {
+   "name": "KeyboardGremlin",
+   "age": "1",
+   "bio": "Brown striped tabby with huge ears, white muzzle and white mittens. He joined a video call once and now attends every standup. Loves chicken bites.",
+   "quote": "I merged the branches. They were on the floor.",
+   "topic": "Work",
+   "traits": "Busy mischievous social",
+   "alt": "Brown tabby resting a white paw on a laptop keyboard",
+   "birthday": "12-21"
+  },
+  {
+   "name": "AgentWhiskers",
+   "age": "5",
+   "bio": "The tuxedo with green eyes and a white mustache. He files garden surveillance reports and suspects the same squirrel in every case. Loves sardines.",
+   "quote": "The suspect has returned with a second nut.",
+   "topic": "Adventure",
+   "traits": "Alert serious daring",
+   "alt": "Green-eyed tuxedo cat with a white mustache",
+   "birthday": "06-08"
+  },
+  {
+   "name": "GrandpaMittens",
+   "age": "14",
+   "bio": "Shaggy gray-and-white senior with white paws and a mustard blanket. He teaches slow biscuit-making and tells stories about his first home. Loves soft turkey.",
+   "quote": "Leave a little room on the blanket for a friend.",
+   "topic": "Home",
+   "traits": "Kind wise calm",
+   "alt": "Shaggy gray and white cat nestled in a mustard blanket",
+   "birthday": "09-09"
+  },
+  {
+   "name": "CaptainPuddle",
+   "age": "3",
+   "bio": "Blue-eyed seal-point Siamese in a navy sailor collar. He broadcasts weather reports from a rainy window and refuses to board the bathtub. Loves whitefish.",
+   "quote": "Rough seas in the sink today.",
+   "topic": "Adventure",
+   "traits": "Cautious poetic dramatic",
+   "alt": "Blue-eyed seal point wearing a sailor collar",
+   "birthday": "04-28"
+  },
+  {
+   "name": "MisoMoon",
+   "age": "4",
+   "bio": "Green-eyed calico with a split orange-and-black face. She supervises a pottery studio and tests bowls for whisker clearance. Loves bonito flakes.",
+   "quote": "An elegant glaze. I ordered a wider rim.",
+   "topic": "Work",
+   "traits": "Artistic precise independent",
+   "alt": "Green-eyed calico with a half-orange, half-black face",
+   "birthday": "02-15"
+  },
+  {
+   "name": "FernScout",
+   "age": "6",
+   "bio": "Brown Maine Coon with tufted ears and a pine-green bandana. He logs porch expeditions and names every visiting bird. Loves duck bites.",
+   "quote": "Barbara the finch has brought company.",
+   "topic": "Adventure",
+   "traits": "Brave friendly observant",
+   "alt": "Long-haired brown cat in a pine-green bandana",
+   "birthday": "05-14"
+  },
+  {
+   "name": "PeachFuzz",
+   "age": "3",
+   "bio": "Pink Sphynx with enormous ears and a yellow sweater. She reviews knitwear and maps the warmest seats in the house. Loves chicken pâté.",
+   "quote": "The dryer just stopped. This is my moment.",
+   "topic": "Home",
+   "traits": "Cozy stylish playful",
+   "alt": "Pink Sphynx wearing a yellow sweater",
+   "birthday": "08-05"
+  },
+  {
+   "name": "BobaBounce",
+   "age": "2",
+   "bio": "Apricot tabby and part-time goalkeeper. Every ball of yarn belongs under the sofa.",
+   "quote": "The ball made the first move.",
+   "topic": "Play",
+   "traits": "Springy curious fearless",
+   "alt": "Boba bats a rolling ball of purple yarn.",
+   "birthday": "07-22"
+  },
+  {
+   "name": "LunaLookout",
+   "age": "4",
+   "bio": "Midnight blue shorthair on the twilight shift. Collects firefly sightings from the balcony.",
+   "quote": "I counted seven tiny moons.",
+   "topic": "Adventure",
+   "traits": "Quiet watchful dreamy",
+   "alt": "Luna follows glowing fireflies above the balcony.",
+   "birthday": "10-05"
+  },
+  {
+   "name": "TofuToast",
+   "age": "3",
+   "bio": "Cream kitten and host of Cooking with Tofu. My human handles the hot pan. I supervise the stack.",
+   "quote": "My first pancake was shaped like a mouse. My second one scared it away.",
+   "topic": "Food",
+   "traits": "Sweet patient hungry",
+   "alt": "Tofu watches pancakes land on a breakfast plate.",
+   "birthday": "02-02"
+  },
+  {
+   "name": "MintMochi",
+   "age": "5",
+   "bio": "Silver tabby in charge of the greenhouse. Keeps a very close eye on visiting butterflies.",
+   "quote": "The flowers are moving again.",
+   "topic": "Adventure",
+   "traits": "Gentle playful observant",
+   "alt": "Mochi reaches for a butterfly in the greenhouse.",
+   "birthday": "05-30"
+  },
+  {
+   "name": "MochaVinyl",
+   "age": "5",
+   "bio": "Chocolate Burmese with amber eyes. Hosts a listening party every Sunday.",
+   "quote": "I like the B-side. The sleeve is warmer.",
+   "topic": "Home",
+   "traits": "Soulful patient curious",
+   "alt": "Mocha beside a turntable",
+   "birthday": "09-22"
+  },
+  {
+   "name": "SatinCloud",
+   "age": "3",
+   "bio": "Blue-eyed Ragdoll. Tests the afternoon breeze behind the linen curtains.",
+   "quote": "I left a little fluff for the next guest.",
+   "topic": "Home",
+   "traits": "Gentle dreamy affectionate",
+   "alt": "Satin by linen curtains",
+   "birthday": "01-28"
+  },
+  {
+   "name": "PoppyPetal",
+   "age": "4",
+   "bio": "Gold-eyed tortoiseshell. Keeps the flower shop running one bouquet at a time.",
+   "quote": "A dozen roses and one complimentary whisker.",
+   "topic": "Work",
+   "traits": "Busy sociable clever",
+   "alt": "Poppy among pink roses",
+   "birthday": "03-27"
+  },
+  {
+   "name": "DashSilver",
+   "age": "2",
+   "bio": "Silver Bengal. Times every trip up the oak staircase.",
+   "quote": "Nine steps. Two jumps. New record.",
+   "topic": "Play",
+   "traits": "Fast daring competitive",
+   "alt": "Dash looking up the stairs",
+   "birthday": "07-04"
+  },
+  {
+   "name": "PipPassport",
+   "age": "3",
+   "bio": "Ginger and white Turkish Van. Packs first for every holiday.",
+   "quote": "I fit. You can leave the shoes.",
+   "topic": "Adventure",
+   "traits": "Bold curious loyal",
+   "alt": "Pip in a leather suitcase",
+   "birthday": "08-25"
+  },
+  {
+   "name": "JazzKeys",
+   "age": "2",
+   "bio": "Blue-gray Devon Rex. Practices piano whenever the house gets too quiet.",
+   "quote": "That last chord was mostly tail.",
+   "topic": "Play",
+   "traits": "Musical playful cheeky",
+   "alt": "Jazz sitting beside a piano",
+   "birthday": "06-21"
+  },
+  {
+   "name": "MapleCrumb",
+   "age": "3",
+   "bio": "Cinnamon Abyssinian. Runs the breakfast shift and grades every pastry by its resemblance to a sleeping cat.",
+   "quote": "I took a roll call. Three croissants answered.",
+   "topic": "Food",
+   "traits": "Warm precise hungry",
+   "alt": "Maple beside a rolling pin",
+   "birthday": "11-03"
+  },
+  {
+   "name": "OrbitPaws",
+   "age": "5",
+   "bio": "Long-haired tuxedo astronomer. Watches the night sky and names constellations after toys.",
+   "quote": "I found the Big Dipper. Still looking for the bowl.",
+   "topic": "Adventure",
+   "traits": "Curious patient dreamy",
+   "alt": "Orbit beside a telescope",
+   "birthday": "12-28"
+  },
+  {
+   "name": "HoneyPage",
+   "age": "4",
+   "bio": "Golden British Shorthair. Hosts story hour and saves your place by sitting on the book.",
+   "quote": "Read the bit about the mouse again.",
+   "topic": "Home",
+   "traits": "Gentle clever chatty",
+   "alt": "Honey in a bookshop",
+   "birthday": "09-01"
+  },
+  {
+   "name": "PearlStitch",
+   "age": "2",
+   "bio": "White cat with one gold eye and one blue eye. Tests every quilt for nap appeal.",
+   "quote": "The stitching is lovely. It needs more pockets.",
+   "topic": "Work",
+   "traits": "Playful creative cozy",
+   "alt": "Pearl by woven baskets",
+   "birthday": "01-15"
+  }
+ ],
+ "ads": [
+  [
+   "Boxify",
+   "Your human bought a luxury bed. You slept in the box. We understand."
+  ],
+  [
+   "Tuna+",
+   "Unlimited tuna. Cancel anytime. Your cat won’t let you."
+  ],
+  [
+   "YarnHub",
+   "Thousands of strings. Zero responsibilities."
+  ],
+  [
+   "Catnip Express",
+   "Farm-to-paw freshness."
+  ],
+  [
+   "Meowazon",
+   "Same-day delivery. Keep the box."
+  ],
+  [
+   "Scratchify",
+   "Destroy furniture with confidence."
+  ],
+  [
+   "RedDot Pro",
+   "You’ll catch it this time. Probably."
+  ],
+  [
+   "Napflix",
+   "Eighteen hours of uninterrupted entertainment."
+  ],
+  [
+   "LoafAcademy",
+   "Tuck those paws. Earn your diploma."
+  ],
+  [
+   "PawVPN",
+   "Hide your browsing hiss-tory."
+  ]
+ ]
+}

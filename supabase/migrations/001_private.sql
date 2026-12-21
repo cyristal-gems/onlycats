@@ -1,0 +1,45 @@
+begin;
+create table public.preferences(owner uuid primary key references auth.users on delete cascade, data jsonb not null check(jsonb_typeof(data)='object' and octet_length(data::text)<=65536));
+alter table public.preferences enable row level security;
+create policy own on public.preferences for all to authenticated using(owner=auth.uid()) with check(owner=auth.uid());
+grant select,insert,update on public.preferences to authenticated;
+create table public.wallets(owner uuid primary key references auth.users on delete cascade,balance integer not null default 100 check(balance>=0));
+create table public.ledger(owner uuid references auth.users on delete cascade, item text, paid integer check(paid>0), created_at timestamptz default now(), primary key(owner,item));
+create table public.receipts(owner uuid references auth.users on delete cascade, request_id uuid, primary key(owner,request_id));
+create table public.prices(item text primary key, amount integer check(amount between 1 and 30));
+insert into public.prices select 'Post '||i,3 from generate_series(48,59)i;
+insert into public.prices select 'Treat '||i,1 from generate_series(0,59)i;
+insert into public.prices select unnest(array['SirLoafington','OrangeBraincell','VoidOfficial','PrincessFloof','BigChonk','KeyboardGremlin','AgentWhiskers','GrandpaMittens','CaptainPuddle','MisoMoon','FernScout','PeachFuzz']),null::int;
+alter table public.prices enable row level security;
+alter table public.wallets enable row level security;
+alter table public.ledger enable row level security;
+alter table public.receipts enable row level security;
+create policy wallet_read on public.wallets for select to authenticated using(owner=auth.uid());
+create policy ledger_read on public.ledger for select to authenticated using(owner=auth.uid());
+grant select on public.wallets, public.ledger to authenticated;
+create function public.spend(product text, tier int, nonce uuid) returns void language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); price int; cost int; previous int;
+begin
+ if u is null then raise exception 'sign in required'; end if;
+ insert into public.wallets(owner) values(u) on conflict do nothing;
+ perform 1 from public.wallets where owner=u for update;
+ insert into public.receipts values(u,nonce) on conflict do nothing;
+ if not found then return; end if;
+ select amount into strict price from public.prices where item=product;
+ if price is null then
+   if tier=0 then delete from public.ledger where owner=u and item=product;return;end if;
+   if tier not in (1,2,3) or tier is null then raise exception 'unknown tier';end if;
+   price:=tier*10;
+ end if;
+ select paid into previous from public.ledger where owner=u and item=product;
+ cost:=price-coalesce(previous,0);
+ if cost<=0 then return; end if;
+ update public.wallets set balance=balance-cost where owner=u and balance>=cost;
+ if not found then raise exception 'insufficient balance'; end if;
+ insert into public.ledger(owner,item,paid) values(u,product,price) on conflict(owner,item) do update set paid=excluded.paid;
+end $$;
+revoke all on function public.spend(text,int,uuid) from public,anon;
+grant execute on function public.spend(text,int,uuid) to authenticated;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('cat-drafts','cat-drafts',false,5000000,array['image/jpeg','image/png','image/webp']) on conflict do nothing;
+create policy private_drafts on storage.objects for all to authenticated using(bucket_id='cat-drafts' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='cat-drafts' and (storage.foldername(name))[1]=auth.uid()::text);
+commit;
