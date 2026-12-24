@@ -213,7 +213,185 @@ function statusPanel() {
     else panel.textContent = 'V4 · '+message
   }
 }
+function sponsorShowcase(catalog) {
+  const campaigns = [
+    ['#f9c38a','Your kingdom, delivered flat.','Studio','One snug room with a chin rest cut to whisker height.','Duplex','Two floors, a secret passage and a guest room for your tail.'],
+    ['#ffb8a6','The sound of a tin opening, on demand.','Flakes','A delicate first course for the cat who licks the gravy first.','Pâté','A smooth little dome with just enough wobble to warrant a second sniff.'],
+    ['#e2bfff','One more pounce before bed.','Slow wiggle','A gentle woolly trail for the patient ambush artist.','Zigzag','Quick cotton turns for paws that like a challenge.'],
+    ['#acf0c2','A tiny garden in every paw.','Leaf pouch','A pinch on the scratcher turns a sleepy afternoon into a rolling festival.','Felt mouse','A soft little sidekick stuffed with fragrant leaves and ready for a bunny kick.'],
+    ['#ffd284','The box is the best part.','Snug fit','Fits one curled cat, two folded ears and absolutely no visitors.','Stretch fit','Enough room for the long diagonal nap, with a flap for each paw.'],
+    ['#a8e5dc','Put those claws to work.','Sisal tower','Reach high, stretch your shoulders and leave a signature at the top.','Low ramp','Dig in from floor level with a satisfying cardboard crunch.'],
+    ['#ffaaa8','The little red dot has a new trick.','Slow stalk','Follow the skirting board, then land on a plush mouse for a real catch.','Sprint','A quick dash across the rug ends with a victory pounce on a kicker toy.'],
+    ['#c4c4ff','Fell asleep again? Perfect.','Rain','Tonight’s feature is 90 minutes of raindrops racing down the kitchen window.','Radiator','Six hours of comforting hum with one dramatic click at intermission.'],
+    ['#f6ce95','Get a degree in sitting still.','Beginner','Tuck one paw, then the other. A visible tail earns partial credit.','Honors','Hide every toe and hold your pose through an entire doorbell ring.'],
+    ['#a8dafa','Where will your whiskers take you?','Paris','Your virtual window overlooks a bakery. The pigeons suspect nothing.','Tokyo','Watch the last train glide past from a warm, imaginary windowsill.']
+  ]
+  const css=document.createElement('style')
+  css.textContent=`
+    .sponsorBar[data-oc-dismissed]{display:none!important}
+    .sponsorBar > button[aria-label="Dismiss sponsor"],.ocShow .ocX{display:grid!important;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:1px solid #ffffff55;border-radius:50%;background:#18161f;color:white;font:26px/1 system-ui;cursor:pointer}
+    .sponsorBar>a[role=button]{cursor:pointer;min-width:0}
+    .sponsorBar>a[role=button]:focus-visible,.ocShow button:focus-visible{outline:3px solid #ffd790;outline-offset:2px}
+    dialog.ocShow{box-sizing:border-box;width:min(540px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:0;margin:auto;background:#1c1921;color:#fff8ed;border:1px solid #ffffff35;border-radius:24px;text-align:left;box-shadow:0 24px 90px #0009}
+    .ocShow::backdrop{background:#090810d9;backdrop-filter:blur(6px)}
+    .ocShow .ocTop{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#1c1921;padding:9px 16px 9px 22px;z-index:1;color:var(--accent);font:700 12px/1.4 system-ui;letter-spacing:.09em}
+    .ocShow img{width:100%;height:auto;display:block;border-radius:0;aspect-ratio:615/242;object-fit:cover}
+    .ocShow .ocText{padding:20px 24px 26px}
+    .ocShow h2{margin:6px 0 12px;font:600 clamp(25px,6vw,34px)/1.08 var(--display,Georgia);color:#fff8ed}
+    .ocShow p{font:16px/1.48 system-ui;color:#e9dfdb;margin:0 0 18px}
+    .ocShow strong{color:var(--accent);font:700 16px/1.5 system-ui}
+    .ocShow .ocChoices{display:flex;gap:9px;margin:10px 0}
+    .ocShow .ocChoices button{min-height:46px;flex:1;border-radius:14px;background:transparent;border:1px solid var(--accent);color:var(--accent);font:650 15px system-ui;padding:8px}
+    .ocShow button[aria-pressed=true]{background:var(--accent);color:#17131a}
+    .ocShow .ocResult{display:block;border-radius:14px;background:#ffffff0c;padding:15px;font:15px/1.5 system-ui;color:#fff8ed}
+  `
+  document.head.append(css)
+  function el(tag,text,cls){
+    const node=document.createElement(tag)
+    if(text)node.textContent=text
+    if(cls)node.className=cls
+    return node
+  }
+  const dismissed=new Set()
+  const extra=new Map()
+  let dialog, trigger, priorOverflow
+  function show(index,link){
+    if(dialog || !catalog[index])return
+    const [brand,title,desc]=catalog[index]
+    const [accent,headline,left,a,right,b]=campaigns[index]
+    const box=dialog=el('dialog',null,'ocShow')
+    trigger=link
+    box.style.setProperty('--accent',accent)
+    box.setAttribute('aria-labelledby','ocAdHeadline')
+    const top=el('div',null,'ocTop')
+    const x=el('button','×','ocX')
+    x.type='button'
+    x.setAttribute('aria-label','Close expanded ad')
+    x.onclick=()=>box.close()
+    top.append(el('span','SPONSORED  /  '+brand),x)
+    const img=el('img')
+    img.alt=brand+' campaign'
+    img.src='/sponsors/'+index+'.webp'
+    img.onerror=()=>img.remove()
+    const body=el('div',null,'ocText')
+    const h=el('h2',headline)
+    h.id='ocAdHeadline'
+    const options=el('div',null,'ocChoices')
+    const result=el('div',a,'ocResult')
+    result.setAttribute('aria-live','polite')
+    ;[left,right].forEach((name,i)=>{
+      const button=el('button',name)
+      button.type='button'
+      button.setAttribute('aria-pressed',String(!i))
+      button.onclick=()=>{
+        for(const child of options.children)child.setAttribute('aria-pressed',String(child===button))
+        result.textContent=i?b:a
+      }
+      options.append(button)
+    })
+    body.append(h,el('p',desc),el('strong',title),options,result)
+    box.append(top,img,body)
+    box.onclick=e=>{
+      if(e.target===box){const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}}
+    box.onclose=finish
+    document.body.append(box)
+    priorOverflow=document.documentElement.style.overflow
+    box.showModal()
+    document.documentElement.style.overflow='hidden'
+    box.scrollTop=0
+  }
+  function finish(){
+    if(!dialog)return
+    dialog.onclose=null
+    dialog.remove()
+    dialog=null
+    document.documentElement.style.overflow=priorOverflow
+    if(trigger?.isConnected)trigger.focus({preventScroll:true})
+  }
+  function indexOf(link){
+    const name=link.querySelector('strong')?.textContent.trim()
+    return catalog.findIndex(row=>row[0]===name)
+  }
+  function handle(event){
+    const link=event.target.closest?.('.sponsorBar > a')
+    const button=event.target.closest?.('.sponsorBar > button[aria-label="Dismiss sponsor"]')
+    if(!link && !button)return
+    if(event.type==='keydown' && (!link || !['Enter',' '].includes(event.key)))return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if(button){
+      const bar=button.closest('.sponsorBar')
+      bar.dataset.ocDismissed='true'
+      if(bar.dataset.ocSlot)dismissed.add(bar.dataset.ocSlot)
+    }else show(indexOf(link),link)
+  }
+  function make(slot,index){
+    const bar=el('div',null,'sponsorBar')
+    bar.dataset.ocSlot=slot
+    const link=el('a')
+    const image=el('img',null,'sponsorPhoto')
+    image.src='/sponsors/'+index+'.webp'
+    image.alt=''
+    image.loading='lazy'
+    const label=el('span')
+    label.append(el('small','Sponsored'),el('strong',catalog[index][0]))
+    link.append(image,label,el('span',campaigns[index][1]))
+    const x=el('button','×')
+    x.type='button'
+    x.setAttribute('aria-label','Dismiss sponsor')
+    bar.append(link,x)
+    return bar
+  }
+  function refresh(){
+    const stream=document.querySelector('.homeStream')
+    const on=stream && document.querySelector('[aria-label="Home feed"] [aria-pressed="true"]')?.textContent.trim()==='For You'
+    const posts=on?[...stream.querySelectorAll(':scope > .streamPost')]:[]
+    const primary=stream?.querySelector(':scope > .sponsorBar:not([data-oc-slot]) a')
+    const used=new Set(primary?[indexOf(primary)]:[])
+    for(const [slot,position,preferred] of [['first',1,1],['middle',6,3],['last',12,6]]){
+      const post=posts[position-1]
+      let bar=extra.get(slot)
+      if(!post || (slot==='first' && primary) || dismissed.has(slot)){
+        bar?.remove()
+        extra.delete(slot)
+        continue
+      }
+      let index=preferred
+      while(used.has(index))index=(index+1)%catalog.length
+      used.add(index)
+      if(!bar || indexOf(bar.querySelector('a'))!==index){
+        bar?.remove()
+        bar=make(slot,index)
+        extra.set(slot,bar)
+      }
+      if(post.nextElementSibling!==bar)post.after(bar)
+    }
+    for(const link of document.querySelectorAll('.sponsorBar > a')){
+      if(indexOf(link)<0)continue
+      if(link.hasAttribute('href'))link.removeAttribute('href')
+      if(link.getAttribute('role')!=='button'){
+        link.setAttribute('role','button')
+        link.setAttribute('aria-haspopup','dialog')
+        link.tabIndex=0
+      }
+    }
+  }
+  const observer=new MutationObserver(refresh)
+  observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-pressed','href']})
+  for(const type of ['click','keydown'])window.addEventListener(type,handle,true)
+  window.addEventListener('popstate',finish)
+  refresh()
+  return ()=>{
+    observer.disconnect()
+    for(const type of ['click','keydown'])window.removeEventListener(type,handle,true)
+    window.removeEventListener('popstate',finish)
+    finish()
+    for(const bar of extra.values())bar.remove()
+    css.remove()
+  }
+}
 function installOnlyCats() {
+  const removeShowcase = sponsorShowcase(copy)
   const removeSponsors = individualSponsors()
   const mobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ? mobileClips() : null
   const clips = new Map()
@@ -350,6 +528,7 @@ function installOnlyCats() {
   return () => {
     removeSponsors()
     mobile?.dispose()
+    removeShowcase()
     changes.disconnect()
     observer.disconnect()
     for (const dispose of clips.values()) dispose()
