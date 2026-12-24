@@ -24,6 +24,8 @@ function mobileClips() {
   css.textContent = '.shortFrame .shortPlay,.shortFrame .ocOpenClip{display:none!important}'
   document.head.append(css)
   const seen = new Set()
+  const report = statusPanel()
+  report('Waiting for a visible clip')
   let current, stop
   function activate(v) {
     if (current === v) return
@@ -34,6 +36,21 @@ function mobileClips() {
     const original = v.getAttribute('src')
     const url = v.src
     const controller = new AbortController()
+    let last = 'starting', tries = 0
+    const progress = setInterval(() => {
+      report(url.split('/').pop()+' · '+last+' · '+(v.paused?'paused':'playing')+' · '+v.currentTime.toFixed(1)+'s · ready '+v.readyState+' · '+(v.error?.message || v.error?.code || 'no media error'))
+    },500)
+    function retryPause() {
+      if (!v.paused || v.ended || paused || document.hidden || blocked || tries >= 2) return
+      tries++
+      setTimeout(()=>{ if (!controller.signal.aborted && v.paused && !blocked) play() },250)
+    }
+    v.addEventListener('pause',retryPause)
+    function tryGesture(e) {
+      if (e.target === v) return
+      if (v.paused && !paused && !v.ended) play()
+    }
+    document.addEventListener('touchend',tryGesture,{passive:true})
     let fallback = false, objectURL, timer, paused = false, blocked = false
     function play() {
       if (current !== v || paused || document.hidden) return
@@ -43,26 +60,32 @@ function mobileClips() {
       v.preload = 'auto'
       clearTimeout(timer)
       timer = setTimeout(() => {
-        if (!paused && !blocked && v.readyState < 2) recover()
+        if (!paused && !blocked && !v.ended && (v.readyState < 2 || v.currentTime === 0 || v.paused)) recover()
       }, 4000)
       v.play().catch(error => {
+        if (controller.signal.aborted) return
+        last = error.name
         if (error.name === 'NotAllowedError') blocked = true
+        else if (error.name === 'AbortError') retryPause()
         else if (error.name !== 'AbortError') recover()
       })
     }
     async function recover() {
       if (fallback || current !== v || paused || !original || document.hidden) return
       fallback = true
+      last = 'fetching full clip'
       try {
         const response = await fetch(url,{cache:'no-store',signal:controller.signal})
         if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw Error('Clip unavailable')
         const blob = await response.blob()
         if (controller.signal.aborted || current !== v || paused) return
-        objectURL = URL.createObjectURL(blob)
+        last = 'full clip '+blob.size
+        objectURL = URL.createObjectURL(url.endsWith('.mp4') ? blob.slice(0,blob.size,'video/mp4') : blob)
         v.src = objectURL
         v.load()
         play()
       } catch (error) {
+        last = error.message
         if (!controller.signal.aborted) console.warn('Clip load failed',error)
       }
     }
@@ -81,7 +104,7 @@ function mobileClips() {
       }
     }
     function resume() { if (document.hidden) v.pause(); else play() }
-    function playing() { clearTimeout(timer); blocked = false }
+    function playing() { blocked = false; last = objectURL ? 'full clip' : 'stream' }
     v.addEventListener('playing',playing)
     v.addEventListener('error',recover)
     v.addEventListener('click',tap,true)
@@ -89,6 +112,9 @@ function mobileClips() {
     document.addEventListener('visibilitychange',resume)
     stop = () => {
       controller.abort()
+      clearInterval(progress)
+      v.removeEventListener('pause',retryPause)
+      document.removeEventListener('touchend',tryGesture)
       clearTimeout(timer)
       v.removeEventListener('playing',playing)
       v.removeEventListener('error',recover)
@@ -129,10 +155,66 @@ function mobileClips() {
       }
     })
   }
-  return {scan, dispose(){ observer.disconnect(); activate(null); css.remove() }}
+  // Measure within the scroll container too, in case the native observer misses the first frame.
+  let frame = 0
+  function measure() {
+    frame = 0
+    const stack = document.querySelector('.reelStack')
+    if (!stack || document.hidden) return
+    const rect = stack.getBoundingClientRect()
+    let best, max = .39
+    for (const v of seen) {
+      const r = v.getBoundingClientRect()
+      const ratio = (Math.min(r.bottom,rect.bottom,innerHeight)-Math.max(r.top,rect.top,0))/Math.max(1,r.height)
+      if (ratio > max) { max = ratio; best = v }
+    }
+    if (best) activate(best)
+  }
+  function schedule() { if (!frame) frame = requestAnimationFrame(measure) }
+  document.addEventListener('scroll',schedule,true)
+  window.addEventListener('resize',schedule)
+  return {scan(){scan();schedule()}, dispose(){
+    document.removeEventListener('scroll',schedule,true)
+    window.removeEventListener('resize',schedule)
+    cancelAnimationFrame(frame)
+    observer.disconnect(); activate(null); css.remove(); report(null)
+  }}
 }
 
+function individualSponsors() {
+  const css = document.createElement('style')
+  css.textContent = [
+    '.sponsorBar[data-oc-dismissed]{display:none!important}',
+    '.sponsorBar > button[aria-label="Dismiss sponsor"]{display:grid!important;place-items:center;position:relative;z-index:2;flex:0 0 44px;min-width:44px;width:44px;height:44px;padding:0;border:1px solid #ffffff55;border-radius:50%;background:#18161f;color:white;font:26px/1 system-ui;pointer-events:auto;touch-action:manipulation;cursor:pointer}'
+  ].join('')
+  document.head.append(css)
+  try {sessionStorage.removeItem('ocBannerHidden')} catch {}
+  function close(event) {
+    const button = event.target.closest?.('.sponsorBar > button[aria-label="Dismiss sponsor"]')
+    if (!button) return
+    event.stopPropagation()
+    event.preventDefault()
+    const bar = button.closest('.sponsorBar')
+    bar.dataset.ocDismissed = 'true'
+  }
+  window.addEventListener('click',close,true)
+  return () => {
+    window.removeEventListener('click',close,true)
+    css.remove()
+  }
+}
+function statusPanel() {
+  if (!new URLSearchParams(location.search).has('clipdebug')) return () => {}
+  const panel = document.createElement('output')
+  panel.style.cssText = 'position:fixed;bottom:12vh;left:5%;width:90%;z-index:2147483647;background:#111;color:white;font:14px/1.5 monospace;padding:8px;pointer-events:none;overflow-wrap:anywhere'
+  document.body.append(panel)
+  return (message) => {
+    if (message === null) panel.remove()
+    else panel.textContent = 'V4 · '+message
+  }
+}
 function installOnlyCats() {
+  const removeSponsors = individualSponsors()
   const mobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ? mobileClips() : null
   const clips = new Map()
   let previous = location.pathname
@@ -266,6 +348,7 @@ function installOnlyCats() {
   changes.observe(document.body,{childList:true,subtree:true})
   refresh()
   return () => {
+    removeSponsors()
     mobile?.dispose()
     changes.disconnect()
     observer.disconnect()
