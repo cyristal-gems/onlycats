@@ -19,7 +19,121 @@ const copy=[
  ['PawVPN','Private browsing for curious cats','Choose a virtual windowsill in Paris, Tokyo or the spare bedroom. For maximum secrecy, remember to close the tab marked “How to open a fridge.”']
 ]
 
+function mobileClips() {
+  const css = document.createElement('style')
+  css.textContent = '.shortFrame .shortPlay,.shortFrame .ocOpenClip{display:none!important}'
+  document.head.append(css)
+  const seen = new Set()
+  let current, stop
+  function activate(v) {
+    if (current === v) return
+    stop?.()
+    current = v
+    stop = null
+    if (!v) return
+    const original = v.getAttribute('src')
+    const url = v.src
+    const controller = new AbortController()
+    let fallback = false, objectURL, timer, paused = false, blocked = false
+    function play() {
+      if (current !== v || paused || document.hidden) return
+      v.defaultMuted = v.muted = v.playsInline = v.autoplay = true
+      v.setAttribute('muted','')
+      v.setAttribute('playsinline','')
+      v.preload = 'auto'
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (!paused && !blocked && v.readyState < 2) recover()
+      }, 4000)
+      v.play().catch(error => {
+        if (error.name === 'NotAllowedError') blocked = true
+        else if (error.name !== 'AbortError') recover()
+      })
+    }
+    async function recover() {
+      if (fallback || current !== v || paused || !original || document.hidden) return
+      fallback = true
+      try {
+        const response = await fetch(url,{cache:'no-store',signal:controller.signal})
+        if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw Error('Clip unavailable')
+        const blob = await response.blob()
+        if (controller.signal.aborted || current !== v || paused) return
+        objectURL = URL.createObjectURL(blob)
+        v.src = objectURL
+        v.load()
+        play()
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn('Clip load failed',error)
+      }
+    }
+    function tap(event) {
+      if (event.type === 'keydown' && !['Enter',' '].includes(event.key)) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!v.paused && v.readyState >= 2) {
+        paused = true
+        v.autoplay = false
+        v.pause()
+      } else {
+        blocked = paused = false
+        if (v.error) v.load()
+        play()
+      }
+    }
+    function resume() { if (document.hidden) v.pause(); else play() }
+    function playing() { clearTimeout(timer); blocked = false }
+    v.addEventListener('playing',playing)
+    v.addEventListener('error',recover)
+    v.addEventListener('click',tap,true)
+    v.addEventListener('keydown',tap,true)
+    document.addEventListener('visibilitychange',resume)
+    stop = () => {
+      controller.abort()
+      clearTimeout(timer)
+      v.removeEventListener('playing',playing)
+      v.removeEventListener('error',recover)
+      v.removeEventListener('click',tap,true)
+      v.removeEventListener('keydown',tap,true)
+      document.removeEventListener('visibilitychange',resume)
+      v.autoplay = false
+      v.pause()
+      if (objectURL) {
+        if (v.src === objectURL) { v.preload = 'none'; v.src = original }
+        URL.revokeObjectURL(objectURL)
+      }
+    }
+    play()
+    if (v.error) recover()
+  }
+  const ratios = new Map()
+  const observer = new IntersectionObserver(entries => {
+    for (const e of entries) if (seen.has(e.target)) ratios.set(e.target,e.intersectionRatio)
+    let best, score = .39
+    for (const [video,ratio] of ratios) {
+      if (ratio > score) { best = video; score = ratio }
+    }
+    activate(best)
+  },{threshold:[0,.4,.5,.6,.65,.8,1]})
+  function scan() {
+    for (const v of seen) if (!v.isConnected) {
+      observer.unobserve(v)
+      ratios.delete(v)
+      seen.delete(v)
+      if (current === v) activate(null)
+    }
+    document.querySelectorAll('.shortFrame video').forEach(v=>{
+      if (!seen.has(v)) {
+        seen.add(v)
+        v.defaultMuted = v.muted = v.playsInline = true
+        observer.observe(v)
+      }
+    })
+  }
+  return {scan, dispose(){ observer.disconnect(); activate(null); css.remove() }}
+}
+
 function installOnlyCats() {
+  const mobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ? mobileClips() : null
   const clips = new Map()
   let previous = location.pathname
   let fromSite = false
@@ -105,7 +219,8 @@ function installOnlyCats() {
       dispose()
       clips.delete(v)
     }
-    document.querySelectorAll('.shortFrame video').forEach(v => {
+    if (mobile) mobile.scan()
+    else document.querySelectorAll('.shortFrame video').forEach(v => {
       if (!clips.has(v)) register(v)
     })
     const ad = location.pathname.startsWith('/ads/') ?
@@ -151,6 +266,7 @@ function installOnlyCats() {
   changes.observe(document.body,{childList:true,subtree:true})
   refresh()
   return () => {
+    mobile?.dispose()
     changes.disconnect()
     observer.disconnect()
     for (const dispose of clips.values()) dispose()
