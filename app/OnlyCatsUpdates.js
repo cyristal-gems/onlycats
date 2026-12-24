@@ -20,164 +20,181 @@ const copy=[
 ]
 
 function mobileClips() {
-  const css = document.createElement('style')
-  css.textContent = '.shortFrame .shortPlay,.shortFrame .ocOpenClip{display:none!important}'
-  document.head.append(css)
-  const seen = new Set()
+  const version = 'OC6'
   const report = statusPanel()
-  report('Waiting for a visible clip')
-  let current, stop
+  const css = document.createElement('style')
+  css.textContent = [
+    '.shortFrame .shortPlay,.shortFrame .ocOpenClip{display:none!important}',
+    '.shortFrame video{touch-action:manipulation;pointer-events:auto}',
+    '.shortFrame .ocResume{position:absolute;z-index:5;left:50%;transform:translate(-50%,-50%);min-height:52px;padding:10px 22px;background:#11101deb;color:white;border:1px solid #fffa;border-radius:30px;font:600 16px system-ui;touch-action:manipulation}',
+    '.shortFrame .ocResume[hidden]{display:none!important}'
+  ].join('')
+  document.head.append(css)
+  let current, release, frame
   function activate(v) {
-    if (current === v) return
-    stop?.()
-    current = v
-    stop = null
-    if (!v) return
-    const original = v.getAttribute('src')
-    const url = v.src
-    const controller = new AbortController()
-    let last = 'starting', tries = 0
-    const progress = setInterval(() => {
-      report(url.split('/').pop()+' · '+last+' · '+(v.paused?'paused':'playing')+' · '+v.currentTime.toFixed(1)+'s · ready '+v.readyState+' · '+(v.error?.message || v.error?.code || 'no media error'))
-    },500)
-    function retryPause() {
-      if (!v.paused || v.ended || paused || document.hidden || blocked || tries >= 2) return
-      tries++
-      setTimeout(()=>{ if (!controller.signal.aborted && v.paused && !blocked) play() },250)
+    if(current===v)return
+    release?.()
+    current=v
+    release=null
+    if(!v)return
+    const card=v.closest('.shortFrame')
+    const source=v.src
+    const control=document.createElement('button')
+    control.type='button'
+    control.className='ocResume'
+    control.hidden=true
+    card.append(control)
+    const cancel=new AbortController()
+    let blobURL, pending=false, attempted=false, manual=false, denied=false
+    let time=v.currentTime, lastAdvance=0, began=performance.now(), state='loading', retries=0
+    function show(label) {
+      if(control.textContent!==label) control.textContent=label
+      control.style.top=(v.offsetTop+v.offsetHeight/2)+'px'
+      control.hidden=false
     }
-    v.addEventListener('pause',retryPause)
-    function tryGesture(e) {
-      if (e.target === v) return
-      if (v.paused && !paused && !v.ended) play()
+    function moving() {
+      return !v.paused && !v.ended && lastAdvance>0 && performance.now()-lastAdvance<650
     }
-    document.addEventListener('touchend',tryGesture,{passive:true})
-    let fallback = false, objectURL, timer, paused = false, blocked = false
     function play() {
-      if (current !== v || paused || document.hidden) return
-      v.defaultMuted = v.muted = v.playsInline = v.autoplay = true
-      v.setAttribute('muted','')
+      if(current!==v || document.hidden || manual)return
+      v.muted=true
+      v.defaultMuted=true
+      v.playsInline=true
       v.setAttribute('playsinline','')
-      v.preload = 'auto'
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        if (!paused && !blocked && !v.ended && (v.readyState < 2 || v.currentTime === 0 || v.paused)) recover()
-      }, 4000)
-      v.play().catch(error => {
-        if (controller.signal.aborted) return
-        last = error.name
-        if (error.name === 'NotAllowedError') blocked = true
-        else if (error.name === 'AbortError') retryPause()
-        else if (error.name !== 'AbortError') recover()
+      v.setAttribute('muted','')
+      v.preload='auto'
+      v.autoplay=true
+      began=performance.now()
+      v.play().catch(e=>{
+        if(current!==v || cancel.signal.aborted || manual || moving())return
+        state=e.name
+        if(e.name==='NotAllowedError'){denied=true;show('▶ Play')}
+        else if(e.name!=='AbortError')recover()
       })
     }
     async function recover() {
-      if (fallback || current !== v || paused || !original || document.hidden) return
-      fallback = true
-      last = 'fetching full clip'
-      try {
-        const response = await fetch(url,{cache:'no-store',signal:controller.signal})
-        if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw Error('Clip unavailable')
-        const blob = await response.blob()
-        if (controller.signal.aborted || current !== v || paused) return
-        last = 'full clip '+blob.size
-        objectURL = URL.createObjectURL(url.endsWith('.mp4') ? blob.slice(0,blob.size,'video/mp4') : blob)
-        v.src = objectURL
+      if(pending || moving() || manual || denied || document.hidden || cancel.signal.aborted)return
+      if(attempted){show('▶ Play');return}
+      attempted=pending=true
+      state='loading full clip'
+      try{
+        const r=await fetch(source,{cache:'no-store',signal:cancel.signal})
+        if(!r.ok || r.headers.get('content-type')?.includes('text/html'))throw Error('HTTP '+r.status)
+        const data=await r.blob()
+        if(cancel.signal.aborted || moving() || manual || denied)return
+        blobURL=URL.createObjectURL(data.slice(0,data.size,source.includes('.mp4')?'video/mp4':data.type))
+        v.src=blobURL
         v.load()
+        state='local playback'
         play()
-      } catch (error) {
-        last = error.message
-        if (!controller.signal.aborted) console.warn('Clip load failed',error)
-      }
+      }catch(e){
+        if(!cancel.signal.aborted){state=e.message;show('▶ Play')}
+      }finally{pending=false}
     }
-    function tap(event) {
-      if (event.type === 'keydown' && !['Enter',' '].includes(event.key)) return
-      event.preventDefault()
-      event.stopPropagation()
-      if (!v.paused && v.readyState >= 2) {
-        paused = true
-        v.autoplay = false
+    function progress(){
+      if(v.currentTime>time && !v.paused && !v.ended && !v.seeking){
+        lastAdvance=performance.now()
+        denied=false
+        state='playing'
+        control.hidden=true
+      }
+      time=v.currentTime
+    }
+    function tap(e){
+      if(e.target!==v && e.target!==control)return
+      if(e.type==='keydown' && !['Enter',' '].includes(e.key))return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if(e.target===v && control.hidden && moving()){
+        manual=true
+        v.autoplay=false
         v.pause()
-      } else {
-        blocked = paused = false
-        if (v.error) v.load()
-        play()
+        state='paused'
+        show('▶ Play')
+        return
       }
+      manual=denied=false
+      retries=0
+      lastAdvance=0
+      state='tap'
+      show('Loading…')
+      if(v.error || (!v.paused && !v.ended && v.readyState<2)){
+        if(blobURL && v.error){v.src=source;URL.revokeObjectURL(blobURL);blobURL=null}
+        attempted=false
+        v.load()
+      }
+      if(v.ended)v.currentTime=0
+      play()
     }
-    function resume() { if (document.hidden) v.pause(); else play() }
-    function playing() { blocked = false; last = objectURL ? 'full clip' : 'stream' }
-    v.addEventListener('playing',playing)
-    v.addEventListener('error',recover)
-    v.addEventListener('click',tap,true)
-    v.addEventListener('keydown',tap,true)
-    document.addEventListener('visibilitychange',resume)
-    stop = () => {
-      controller.abort()
-      clearInterval(progress)
-      v.removeEventListener('pause',retryPause)
-      document.removeEventListener('touchend',tryGesture)
-      clearTimeout(timer)
-      v.removeEventListener('playing',playing)
-      v.removeEventListener('error',recover)
-      v.removeEventListener('click',tap,true)
-      v.removeEventListener('keydown',tap,true)
-      document.removeEventListener('visibilitychange',resume)
-      v.autoplay = false
+    function visible(){if(document.hidden)v.pause();else if(!manual)play()}
+    function failed(){state='media '+v.error?.code;recover()}
+    const timer=setInterval(()=>{
+      progress()
+      report(version+' '+source.split('/').pop()+' · '+state+' · '+v.currentTime.toFixed(1)+'s · ready '+v.readyState+' · '+(v.error?.message||''))
+      if(manual || denied || document.hidden || moving() || v.ended)return
+      const delay=performance.now()-Math.max(began,lastAdvance)
+      if(delay>900 && v.paused && retries<1){retries++;play();return}
+      if(delay>1800 && !v.controls)show('▶ Play')
+      if(delay>3200 && !attempted)recover()
+      if(delay>6000 && attempted && !pending && !v.controls){
+        v.controls=true
+        control.hidden=true
+      }
+    },250)
+    function handle(e){if(!v.controls || e.target===control)tap(e); else if(e.target===v)e.stopPropagation()}
+    card.addEventListener('click',handle,true)
+    card.addEventListener('keydown',handle,true)
+    v.addEventListener('error',failed)
+    v.addEventListener('timeupdate',progress)
+    document.addEventListener('visibilitychange',visible)
+    release=()=>{
+      cancel.abort()
+      clearInterval(timer)
+      card.removeEventListener('click',handle,true)
+      card.removeEventListener('keydown',handle,true)
+      v.removeEventListener('error',failed)
+      v.removeEventListener('timeupdate',progress)
+      document.removeEventListener('visibilitychange',visible)
+      control.remove()
+      v.autoplay=false
+      v.controls=false
       v.pause()
-      if (objectURL) {
-        if (v.src === objectURL) { v.preload = 'none'; v.src = original }
-        URL.revokeObjectURL(objectURL)
+      if(blobURL){
+        if(v.src===blobURL){v.preload='none';v.src=source}
+        URL.revokeObjectURL(blobURL)
       }
     }
     play()
-    if (v.error) recover()
+    if(v.error)failed()
   }
-  const ratios = new Map()
-  const observer = new IntersectionObserver(entries => {
-    for (const e of entries) if (seen.has(e.target)) ratios.set(e.target,e.intersectionRatio)
-    let best, score = .39
-    for (const [video,ratio] of ratios) {
-      if (ratio > score) { best = video; score = ratio }
+  function measure(){
+    frame=0
+    let choice=null,score=.4
+    for(const video of document.querySelectorAll('.shortFrame video')){
+      const r=video.getBoundingClientRect()
+      const s=video.closest('.reelStack')?.getBoundingClientRect()
+      if(!r.width || !r.height || r.right<=0 || r.left>=innerWidth)continue
+      const ratio=(Math.min(innerHeight,r.bottom,s?.bottom??innerHeight)-Math.max(0,r.top,s?.top??0))/r.height
+      if(ratio>score){score=ratio;choice=video}
     }
-    activate(best)
-  },{threshold:[0,.4,.5,.6,.65,.8,1]})
-  function scan() {
-    for (const v of seen) if (!v.isConnected) {
-      observer.unobserve(v)
-      ratios.delete(v)
-      seen.delete(v)
-      if (current === v) activate(null)
-    }
-    document.querySelectorAll('.shortFrame video').forEach(v=>{
-      if (!seen.has(v)) {
-        seen.add(v)
-        v.defaultMuted = v.muted = v.playsInline = true
-        observer.observe(v)
-      }
-    })
+    activate(choice)
   }
-  // Measure within the scroll container too, in case the native observer misses the first frame.
-  let frame = 0
-  function measure() {
-    frame = 0
-    const stack = document.querySelector('.reelStack')
-    if (!stack || document.hidden) return
-    const rect = stack.getBoundingClientRect()
-    let best, max = .39
-    for (const v of seen) {
-      const r = v.getBoundingClientRect()
-      const ratio = (Math.min(r.bottom,rect.bottom,innerHeight)-Math.max(r.top,rect.top,0))/Math.max(1,r.height)
-      if (ratio > max) { max = ratio; best = v }
-    }
-    if (best) activate(best)
-  }
-  function schedule() { if (!frame) frame = requestAnimationFrame(measure) }
-  document.addEventListener('scroll',schedule,true)
-  window.addEventListener('resize',schedule)
-  return {scan(){scan();schedule()}, dispose(){
-    document.removeEventListener('scroll',schedule,true)
-    window.removeEventListener('resize',schedule)
+  function scan(){if(!frame)frame=requestAnimationFrame(measure)}
+  document.addEventListener('scroll',scan,true)
+  window.addEventListener('resize',scan)
+  window.addEventListener('pageshow',scan)
+  const resize=new ResizeObserver(scan)
+  resize.observe(document.body)
+  scan()
+  return {scan,dispose(){
+    document.removeEventListener('scroll',scan,true)
+    window.removeEventListener('resize',scan)
+    window.removeEventListener('pageshow',scan)
+    resize.disconnect()
     cancelAnimationFrame(frame)
-    observer.disconnect(); activate(null); css.remove(); report(null)
+    activate(null)
+    report(null)
+    css.remove()
   }}
 }
 
@@ -210,7 +227,7 @@ function statusPanel() {
   document.body.append(panel)
   return (message) => {
     if (message === null) panel.remove()
-    else panel.textContent = 'V4 · '+message
+    else panel.textContent = 'V6 · '+message
   }
 }
 function sponsorShowcase(catalog) {
