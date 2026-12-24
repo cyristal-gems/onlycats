@@ -116,22 +116,22 @@ useEffect(()=>{const d=ref.current!,last=document.activeElement as HTMLElement;d
 return <dialog ref={ref} aria-label="OnlyCats" className={large?'viewer':''} onCancel={close}><button className="block ml-auto mb-3" onClick={close}>Close ×</button>{children}</dialog>}
 function sponsorUrl(i:number){return '/sponsors/'+i+'.webp'}
 function SponsorPhoto({i}:{i:number}){return <img className="sponsorPhoto" loading="lazy" src={sponsorUrl(i)} alt={['Ginger cat resting in a shipping box','White cat investigating tuna','Tabby playing with yarn','Gray cat sniffing fresh catnip','Tuxedo cat beside parcel deliveries','Kitten on a scratching post','Cat chasing a laser dot','Cat asleep by a television','Loafing cat beside a graduation cap','Brown tabby peering over a laptop'][i]}/>}
+function usesMobilePlayer(){
+ return window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent)
+}
 function SponsorBar({index:seed}:{index:number}){
 const [index,rotate]=useState(seed)
 const [hover,setHover]=useState(false),[focus,setFocus]=useState(false)
 
-const [dismissed,dismiss]=useState(!!sessionStorage.ocBannerHidden)
 useEffect(()=>{
- if(dismissed||hover||focus)return
+ if(hover||focus)return
  const interval=setInterval(()=>{if(!document.hidden)rotate(n=>(n+1)%ads.length)},10000)
  return()=>clearInterval(interval)
-},[dismissed,hover,focus])
-return <>
-{!dismissed&&<div className="sponsorBar" onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)} onFocus={()=>setFocus(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}>
-<Link href={slug(index)}><SponsorPhoto i={index}/><span><small>Sponsored</small><strong>{ads[index][0]}</strong></span><span>{ads[index][1]}</span></Link>
-<button aria-label="Dismiss sponsor" onClick={()=>{sessionStorage.ocBannerHidden='1';dismiss(true)}}>×</button>
-</div>}
-</>}
+},[hover,focus])
+return <div className="sponsorBar" onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)} onFocus={()=>setFocus(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false)}}>
+<a role="button" tabIndex={0} aria-haspopup="dialog"><SponsorPhoto i={index}/><span><small>Sponsored</small><strong>{ads[index][0]}</strong></span><span>{ads[index][1]}</span></a>
+</div>
+}
 function clipUrl(i:number,ext:string){return ext==='webm'?movie(name(i)):'/clips/'+name(i)+'.'+ext}
 function Clip({i,playing=false}:{i:number,playing?:boolean}){
 const ref=useRef<HTMLVideoElement>(null)
@@ -151,7 +151,7 @@ function ShortVideo({i,id,flags,toggle,advance,tale=false}:{tale?:boolean,advanc
  const manual=useRef(false)
  useEffect(()=>{
   const el=ref.current
-  if(!el)return
+  if(!el || usesMobilePlayer())return
   let visible=false
   function sync(){
    if(!visible||document.hidden){el!.pause();return}
@@ -194,7 +194,7 @@ function ClipGrid({flags,toggle,start}:{start:number,flags:State['flags'],toggle
  mark(j)
  el.scrollTo?.({top:j*el.clientHeight,behavior:'instant'})
  const v=el.children[j]?.querySelector?.('video')
- if(v){v.currentTime=0;v.play()?.catch(()=>{})}
+ if(v && !usesMobilePlayer()){v.currentTime=0;v.play()?.catch(()=>{})}
  }
  return <div className="clipShelf"><div className="categories" role="group" aria-label="Filter clips">{['All','Play','Food','Mystery'].map(c=><button key={c} aria-pressed={category===c} onClick={()=>{mark(0);filter(c)}}>{c}</button>)}</div>
  <div className="filmRoom"><section key={category} ref={stack} className="reelStack" tabIndex={0} onScroll={e=>{const el=e.currentTarget;mark(Math.round(el.scrollTop/el.clientHeight))}} aria-label="Clips. Swipe vertically or use the up and down keys." onKeyDown={e=>{
@@ -231,7 +231,7 @@ function CatTales({edition,start,signedIn,flags,toggle}:{edition:number,start:nu
   if(!el||index<0||index>=order.length)return
   el.scrollTo?.({top:el.clientHeight*index,behavior:'instant'})
   const target=el.children[index]?.querySelector?.('video')
-  if(target){target.currentTime=0;target.play()?.catch(()=>{})}
+  if(target && !usesMobilePlayer()){target.currentTime=0;target.play()?.catch(()=>{})}
  }
  function complete(index:number){
   seen.current.add(order[index])
@@ -820,7 +820,7 @@ case 'messages':return <><h1>MeowMail</h1>{connected?'Messaging unavailable unti
 case 'notifications':return notificationList(false)
 case 'settings':return <><h1>Profile & settings</h1>{canReview&&<Link href="/admin">Review Applications</Link>}<Badges flags={flags}/><Link href="/explore/play">Play Whisker Match</Link>{signedIn?<p>{connected?'Signed in':'@'+sessionStorage.ocUser}</p>:<div className="actions"><Link className="btn primary" href="/signup">Apply For Membership</Link><Link href="/signin">Sign in</Link></div>}<div className="actions settingsNav">{navigation}</div><h2>Notification preferences</h2>{events.map(x=><label className="block my-3" key={x}><input type="checkbox" checked={!flags['off'+x]} onChange={()=>flip('off'+x)}/> {x}</label>)}{signedIn?<button onClick={async()=>{try{if(connected)await request('/auth/v1/logout',{})}finally{sessionStorage.clear();sessionStorage.ocIntroDone='yes';reloadWithoutIntro()}}}>Sign out</button>:!connected&&<button onClick={()=>{if(confirm('Erase guest activity and guest photos?')){s.photos.forEach(p=>media(p.id,''));localStorage.removeItem('onlycats');reloadWithoutIntro()}}}>Reset guest data</button>}</>
 case 'admin':return connected?(canReview?<CommunityDesk review/>:<h1>Moderator Access Required</h1>):<><h1>Moderation</h1>{reviewApplications()}<p>Review queue</p><h2>Reports</h2>{!s.reports.length&&'Queue empty'}{s.reports.map((r,j)=><div className="card" key={j}>{r}<div className="actions">{['Dismiss','Remove','Suspend'].map(x=><button key={x} onClick={()=>{const reason=prompt('Moderator reason');if(reason)save({...s,reports:s.reports.filter((_,k)=>k!==j),audit:[new Date().toISOString()+' Moderator · '+x+' · '+r+' · '+reason,...s.audit],flags:{...flags,['removed'+r.split(' · ')[0]]:x!=='Dismiss'}})}}>{x}</button>)}</div></div>)}<h2>Audit log</h2>{s.audit.map(x=><p key={x}>{x}</p>)}</>
-case 'ads':{const i=ads.findIndex((_,j)=>slug(j)===path);if(i>=0)return <div className="card"><small>Sponsored</small><SponsorPhoto i={i}/><h1>{ads[i][0]}</h1><p>{ads[i][1]}</p><div className="quote">“{['The flaps fold perfectly.','One tin was insufficient.','I tangled it immediately.','Smells like Friday.','The packaging stole the show.','My sofa is history.','Almost had it.','I slept through the finale.','My paws have vanished.','Even the dog lost my trail.'][i]}” — {name(i)}</div><Link href="/">Return home</Link></div>}
+case 'ads':{const i=ads.findIndex((_,j)=>slug(j)===path.replace(/%20/gi,' '));if(i>=0)return <div className="card"><small>Sponsored</small><SponsorPhoto i={i}/><h1>{ads[i][0]}</h1><p>{ads[i][1]}</p><div className="quote">“{['The flaps fold perfectly.','One tin was insufficient.','I tangled it immediately.','Smells like Friday.','The packaging stole the show.','My sofa is history.','Almost had it.','I slept through the finale.','My paws have vanished.','Even the dog lost my trail.'][i]}” — {name(i)}</div><Link href="/">Return home</Link></div>}
 }
 return <section className="lostCat"><Portrait i={1}/><small>404</small><h1>The cat knocked this page off the table.</h1><Link className="btn primary" href="/explore">Explore Cats</Link></section>}
 return <><header><div className="wrap"><Link className="brand" href="/" aria-label="Return to the OnlyCats feed" onClick={e=>{

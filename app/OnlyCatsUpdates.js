@@ -19,206 +19,232 @@ const copy=[
  ['PawVPN','Private browsing for curious cats','Choose a virtual windowsill in Paris, Tokyo or the spare bedroom. For maximum secrecy, remember to close the tab marked “How to open a fridge.”']
 ]
 
+const lines = {
+  "TofuToast": [
+    "Four pancakes. Two of us.",
+    "I did the math twice.",
+    "Three for me. One for you."
+  ],
+  "AgentWhiskers": [
+    "One blueberry. No bush.",
+    "I questioned the berry.",
+    "The bird knows something."
+  ],
+  "Intro": [
+    "We both saw the yarn.",
+    "We both called dibs.",
+    "We both forgot the brakes."
+  ],
+  "LunaLookout": [
+    "I blinked at a firefly.",
+    "It blinked back.",
+    "I think we’re friends now."
+  ],
+  "MintMochi": [
+    "A flower just flew past me.",
+    "Wait. Flowers have feet?",
+    "Oh, hello, little butterfly."
+  ],
+  "BobaBounce": [
+    "I had the yarn cornered.",
+    "Then I found the loose end.",
+    "Now the whole room’s in play."
+  ],
+  "MapleCrumb": [
+    "They asked me to judge the loaf.",
+    "Good crust. Excellent shape.",
+    "Still no paws. Nine out of ten."
+  ]
+}
 function mobileClips() {
-  const version = 'OC6'
-  const report = statusPanel()
-  const css = document.createElement('style')
-  css.textContent = [
-    '.shortFrame .shortPlay,.shortFrame .ocOpenClip{display:none!important}',
-    '.shortFrame video{touch-action:manipulation;pointer-events:auto}',
-    '.shortFrame .ocResume{position:absolute;z-index:5;left:50%;transform:translate(-50%,-50%);min-height:52px;padding:10px 22px;background:#11101deb;color:white;border:1px solid #fffa;border-radius:30px;font:600 16px system-ui;touch-action:manipulation}',
-    '.shortFrame .ocResume[hidden]{display:none!important}'
-  ].join('')
+  const css=document.createElement('style')
+  css.textContent=`
+    .shortFrame .shortPlay,.shortFrame .ocOpenClip{display:none!important}
+    .shortFrame video{touch-action:manipulation}
+    .shortFrame.ocFrames video,.shortFrame.ocFrames .shortSubtitle:not(.ocCaptions){display:none!important}
+    .shortFrame canvas.ocFilm{grid-area:1/1;width:100%;height:100%;min-height:0;object-fit:contain;background:#09090b;cursor:pointer;touch-action:manipulation}
+    .shortFrame button.ocStart{position:absolute;z-index:5;left:50%;transform:translate(-50%,-50%);min-height:48px;padding:12px 20px;border-radius:28px;background:#17141ef5;color:white;border:1px solid #fffa}
+    .shortFrame button.ocStart[hidden]{display:none!important}
+  `
   document.head.append(css)
-  let current, release, frame
-  function activate(v) {
-    if(current===v)return
-    release?.()
-    current=v
-    release=null
-    if(!v)return
-    const card=v.closest('.shortFrame')
-    const source=v.src
-    const control=document.createElement('button')
-    control.type='button'
-    control.className='ocResume'
-    control.hidden=true
-    card.append(control)
-    const cancel=new AbortController()
-    let blobURL, pending=false, attempted=false, manual=false, denied=false
-    let time=v.currentTime, lastAdvance=0, began=performance.now(), state='loading', retries=0
-    function show(label) {
-      if(control.textContent!==label) control.textContent=label
-      control.style.top=(v.offsetTop+v.offsetHeight/2)+'px'
-      control.hidden=false
+  const report=statusPanel()
+  let active,stop,raf
+  function activate(card){
+    if(active===card)return
+    stop?.()
+    stop=null
+    active=card
+    if(!card)return
+    const v=card.querySelector('video')
+    const original=v.getAttribute('src')
+    const name=original?.split('/').pop().split('.')[0]
+    if(!Object.hasOwn(lines,name))return
+    const base='/oc-mobile/'+name
+    const button=document.createElement('button')
+    button.className='ocStart'
+    button.type='button'
+    button.hidden=true
+    card.append(button)
+    let dead=false,paused=false,canvas,caption,timer,animation,at=0,last=0,frame=-1,finished=false
+    let progress=performance.now(),prev=0
+    const images=[]
+    function prompt(text){
+      const media=canvas||v
+      button.style.top=(media.offsetTop+media.offsetHeight/2)+'px'
+      button.textContent=text
+      button.hidden=false
     }
-    function moving() {
-      return !v.paused && !v.ended && lastAdvance>0 && performance.now()-lastAdvance<650
+    function end(){
+      if(finished||dead)return
+      finished=true
+      prompt('↻ Replay')
+      v.dispatchEvent(new Event('ended'))
     }
-    function play() {
-      if(current!==v || document.hidden || manual)return
-      v.muted=true
-      v.defaultMuted=true
-      v.playsInline=true
-      v.setAttribute('playsinline','')
-      v.setAttribute('muted','')
-      v.preload='auto'
-      v.autoplay=true
-      began=performance.now()
-      v.play().catch(e=>{
-        if(current!==v || cancel.signal.aborted || manual || moving())return
-        state=e.name
-        if(e.name==='NotAllowedError'){denied=true;show('▶ Play')}
-        else if(e.name!=='AbortError')recover()
-      })
+    function load(i){
+      if(images[i]||i>=3)return
+      const img=images[i]=new Image()
+      img.onerror=()=>{if(!dead){images[i]=null;paused=true;prompt('▶ Play')}}
+      img.src=base+'-'+(i+1)+'.jpg'
     }
-    async function recover() {
-      if(pending || moving() || manual || denied || document.hidden || cancel.signal.aborted)return
-      if(attempted){show('▶ Play');return}
-      attempted=pending=true
-      state='loading full clip'
-      try{
-        const r=await fetch(source,{cache:'no-store',signal:cancel.signal})
-        if(!r.ok || r.headers.get('content-type')?.includes('text/html'))throw Error('HTTP '+r.status)
-        const data=await r.blob()
-        if(cancel.signal.aborted || moving() || manual || denied)return
-        blobURL=URL.createObjectURL(data.slice(0,data.size,source.includes('.mp4')?'video/mp4':data.type))
-        v.src=blobURL
-        v.load()
-        state='local playback'
-        play()
-      }catch(e){
-        if(!cancel.signal.aborted){state=e.message;show('▶ Play')}
-      }finally{pending=false}
-    }
-    function progress(){
-      if(v.currentTime>time && !v.paused && !v.ended && !v.seeking){
-        lastAdvance=performance.now()
-        denied=false
-        state='playing'
-        control.hidden=true
+    function render(now){
+      if(dead||paused||document.hidden||finished)return
+      if(at>=6){end();return}
+      const n=Math.floor(at*15),page=Math.floor(n/30)
+      load(page)
+      const img=images[page]
+      if(img?.naturalWidth){
+        if(n!==frame){
+          if(page>0)images[page-1]=null
+          const w=img.naturalWidth/5,h=img.naturalHeight/6
+          if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+          canvas.getContext('2d').drawImage(img,n%5*w,Math.floor(n%30/5)*h,w,h,0,0,w,h)
+          if(caption.textContent!==lines[name][page])caption.textContent=lines[name][page]
+          frame=n
+          button.hidden=true
+          load(page+1)
+          report(name+' · frames · '+at.toFixed(1)+'s')
+        }
+        if(last)at+=Math.min(100,now-last)/1000
       }
-      time=v.currentTime
+      last=now
+      animation=requestAnimationFrame(render)
     }
-    function tap(e){
-      if(e.target!==v && e.target!==control)return
-      if(e.type==='keydown' && !['Enter',' '].includes(e.key))return
+    function fallback(){
+      if(dead||canvas||paused||finished||document.hidden)return
+      at=Math.min(v.currentTime||0,5.9)
+      clearInterval(timer)
+      canvas=document.createElement('canvas')
+      canvas.className='ocFilm'
+      canvas.tabIndex=0
+      canvas.setAttribute('role','button')
+      canvas.setAttribute('aria-label','Play or pause '+name)
+      canvas.style.background='center / contain no-repeat url("'+v.poster+'") #09090b'
+      caption=document.createElement('div')
+      caption.className='shortSubtitle ocCaptions'
+      caption.textContent=lines[name][Math.floor(at/2)]
+      card.classList.add('ocFrames')
+      card.append(canvas,caption)
+      v.autoplay=false
+      v.pause()
+      animation=requestAnimationFrame(render)
+    }
+    function play(){
+      if(dead||paused||document.hidden||finished)return
+      if(canvas){
+        cancelAnimationFrame(animation)
+        last=0
+        animation=requestAnimationFrame(render)
+      }else{
+        progress=performance.now()
+        v.play().catch(e=>{
+          if(dead||paused||canvas)return
+          if(e.name==='NotAllowedError'){paused=true;prompt('▶ Play')}
+          else if(e.name!=='AbortError')fallback()
+        })
+      }
+    }
+    function toggle(e){
+      if(![button,canvas,v].includes(e.target))return
+      if(e.type==='keydown'&&![' ','Enter'].includes(e.key))return
       e.preventDefault()
-      e.stopImmediatePropagation()
-      if(e.target===v && control.hidden && moving()){
-        manual=true
-        v.autoplay=false
+      e.stopPropagation()
+      if(finished){finished=false;at=0;frame=-1;v.currentTime=0}
+      else if(!paused&&button.hidden&&(canvas?frame>=0:!v.paused&&v.currentTime>0)){
+        paused=true
         v.pause()
-        state='paused'
-        show('▶ Play')
+        prompt('▶ Play')
         return
       }
-      manual=denied=false
-      retries=0
-      lastAdvance=0
-      state='tap'
-      show('Loading…')
-      if(v.error || (!v.paused && !v.ended && v.readyState<2)){
-        if(blobURL && v.error){v.src=source;URL.revokeObjectURL(blobURL);blobURL=null}
-        attempted=false
-        v.load()
-      }
-      if(v.ended)v.currentTime=0
+      button.hidden=true
+      paused=false
       play()
     }
-    function visible(){if(document.hidden)v.pause();else if(!manual)play()}
-    function failed(){state='media '+v.error?.code;recover()}
-    const timer=setInterval(()=>{
-      progress()
-      report(version+' '+source.split('/').pop()+' · '+state+' · '+v.currentTime.toFixed(1)+'s · ready '+v.readyState+' · '+(v.error?.message||''))
-      if(manual || denied || document.hidden || moving() || v.ended)return
-      const delay=performance.now()-Math.max(began,lastAdvance)
-      if(delay>900 && v.paused && retries<1){retries++;play();return}
-      if(delay>1800 && !v.controls)show('▶ Play')
-      if(delay>3200 && !attempted)recover()
-      if(delay>6000 && attempted && !pending && !v.controls){
-        v.controls=true
-        control.hidden=true
-      }
-    },250)
-    function handle(e){if(!v.controls || e.target===control)tap(e); else if(e.target===v)e.stopPropagation()}
-    card.addEventListener('click',handle,true)
-    card.addEventListener('keydown',handle,true)
-    v.addEventListener('error',failed)
-    v.addEventListener('timeupdate',progress)
-    document.addEventListener('visibilitychange',visible)
-    release=()=>{
-      cancel.abort()
-      clearInterval(timer)
-      card.removeEventListener('click',handle,true)
-      card.removeEventListener('keydown',handle,true)
-      v.removeEventListener('error',failed)
-      v.removeEventListener('timeupdate',progress)
-      document.removeEventListener('visibilitychange',visible)
-      control.remove()
-      v.autoplay=false
-      v.controls=false
-      v.pause()
-      if(blobURL){
-        if(v.src===blobURL){v.preload='none';v.src=source}
-        URL.revokeObjectURL(blobURL)
-      }
-    }
+    function visibility(){if(document.hidden)v.pause();else play()}
+    function suppress(){if(canvas||paused)v.pause()}
+    function ended(){if(!canvas){finished=true;prompt('↻ Replay')}}
+    card.addEventListener('click',toggle,true)
+    card.addEventListener('keydown',toggle,true)
+    document.addEventListener('visibilitychange',visibility)
+    v.addEventListener('error',fallback)
+    v.addEventListener('play',suppress)
+    v.addEventListener('ended',ended)
+    v.defaultMuted=v.muted=v.playsInline=v.autoplay=true
+    v.controls=false
+    v.preload='auto'
+    v.src=base+'.mp4'
+    v.load()
+    timer=setInterval(()=>{
+      if(paused||finished||document.hidden)return
+      if(v.currentTime>prev){progress=performance.now();prev=v.currentTime}
+      if(performance.now()-progress>2500)fallback()
+      else report(name+' · MP4 · '+v.currentTime.toFixed(1)+'s')
+    },300)
     play()
-    if(v.error)failed()
+    stop=()=>{
+      dead=true
+      clearInterval(timer)
+      cancelAnimationFrame(animation)
+      card.removeEventListener('click',toggle,true)
+      card.removeEventListener('keydown',toggle,true)
+      document.removeEventListener('visibilitychange',visibility)
+      v.removeEventListener('error',fallback)
+      v.removeEventListener('play',suppress)
+      v.removeEventListener('ended',ended)
+      v.autoplay=false
+      v.pause()
+      v.preload='none'
+      v.src=original
+      button.remove()
+      canvas?.remove()
+      caption?.remove()
+      card.classList.remove('ocFrames')
+    }
   }
   function measure(){
-    frame=0
-    let choice=null,score=.4
-    for(const video of document.querySelectorAll('.shortFrame video')){
-      const r=video.getBoundingClientRect()
-      const s=video.closest('.reelStack')?.getBoundingClientRect()
-      if(!r.width || !r.height || r.right<=0 || r.left>=innerWidth)continue
-      const ratio=(Math.min(innerHeight,r.bottom,s?.bottom??innerHeight)-Math.max(0,r.top,s?.top??0))/r.height
-      if(ratio>score){score=ratio;choice=video}
+    raf=0
+    let best=null,score=.35
+    for(const card of document.querySelectorAll('.reelStack .shortFrame')){
+      const r=card.getBoundingClientRect(),s=card.closest('.reelStack').getBoundingClientRect()
+      if(!r.height||!r.width||r.right<=0||r.left>=innerWidth)continue
+      const ratio=(Math.min(r.bottom,s.bottom,innerHeight)-Math.max(0,r.top,s.top))/Math.min(innerHeight,r.height)
+      if(ratio>score){score=ratio;best=card}
     }
-    activate(choice)
+    activate(best)
   }
-  function scan(){if(!frame)frame=requestAnimationFrame(measure)}
+  function scan(){if(!raf)raf=requestAnimationFrame(measure)}
   document.addEventListener('scroll',scan,true)
   window.addEventListener('resize',scan)
   window.addEventListener('pageshow',scan)
-  const resize=new ResizeObserver(scan)
-  resize.observe(document.body)
   scan()
   return {scan,dispose(){
     document.removeEventListener('scroll',scan,true)
     window.removeEventListener('resize',scan)
     window.removeEventListener('pageshow',scan)
-    resize.disconnect()
-    cancelAnimationFrame(frame)
+    cancelAnimationFrame(raf)
     activate(null)
+    css.remove()
     report(null)
-    css.remove()
   }}
-}
-
-function individualSponsors() {
-  const css = document.createElement('style')
-  css.textContent = [
-    '.sponsorBar[data-oc-dismissed]{display:none!important}',
-    '.sponsorBar > button[aria-label="Dismiss sponsor"]{display:grid!important;place-items:center;position:relative;z-index:2;flex:0 0 44px;min-width:44px;width:44px;height:44px;padding:0;border:1px solid #ffffff55;border-radius:50%;background:#18161f;color:white;font:26px/1 system-ui;pointer-events:auto;touch-action:manipulation;cursor:pointer}'
-  ].join('')
-  document.head.append(css)
-  try {sessionStorage.removeItem('ocBannerHidden')} catch {}
-  function close(event) {
-    const button = event.target.closest?.('.sponsorBar > button[aria-label="Dismiss sponsor"]')
-    if (!button) return
-    event.stopPropagation()
-    event.preventDefault()
-    const bar = button.closest('.sponsorBar')
-    bar.dataset.ocDismissed = 'true'
-  }
-  window.addEventListener('click',close,true)
-  return () => {
-    window.removeEventListener('click',close,true)
-    css.remove()
-  }
 }
 function statusPanel() {
   if (!new URLSearchParams(location.search).has('clipdebug')) return () => {}
@@ -227,7 +253,7 @@ function statusPanel() {
   document.body.append(panel)
   return (message) => {
     if (message === null) panel.remove()
-    else panel.textContent = 'V6 · '+message
+    else panel.textContent = 'V7 · '+message
   }
 }
 function sponsorShowcase(catalog) {
@@ -245,8 +271,7 @@ function sponsorShowcase(catalog) {
   ]
   const css=document.createElement('style')
   css.textContent=`
-    .sponsorBar[data-oc-dismissed]{display:none!important}
-    .sponsorBar > button[aria-label="Dismiss sponsor"],.ocShow .ocX{display:grid!important;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:1px solid #ffffff55;border-radius:50%;background:#18161f;color:white;font:26px/1 system-ui;cursor:pointer}
+    .ocShow .ocBack{background:transparent;color:var(--accent);font:600 14px system-ui;border:0;min-height:44px;cursor:pointer}
     .sponsorBar>a[role=button]{cursor:pointer;min-width:0}
     .sponsorBar>a[role=button]:focus-visible,.ocShow button:focus-visible{outline:3px solid #ffd790;outline-offset:2px}
     dialog.ocShow{box-sizing:border-box;width:min(540px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:0;margin:auto;background:#1c1921;color:#fff8ed;border:1px solid #ffffff35;border-radius:24px;text-align:left;box-shadow:0 24px 90px #0009}
@@ -269,7 +294,6 @@ function sponsorShowcase(catalog) {
     if(cls)node.className=cls
     return node
   }
-  const dismissed=new Set()
   const extra=new Map()
   let dialog, trigger, priorOverflow
   function show(index,link){
@@ -281,7 +305,7 @@ function sponsorShowcase(catalog) {
     box.style.setProperty('--accent',accent)
     box.setAttribute('aria-labelledby','ocAdHeadline')
     const top=el('div',null,'ocTop')
-    const x=el('button','×','ocX')
+    const x=el('button','← Back','ocBack')
     x.type='button'
     x.setAttribute('aria-label','Close expanded ad')
     x.onclick=()=>box.close()
@@ -331,16 +355,11 @@ function sponsorShowcase(catalog) {
   }
   function handle(event){
     const link=event.target.closest?.('.sponsorBar > a')
-    const button=event.target.closest?.('.sponsorBar > button[aria-label="Dismiss sponsor"]')
-    if(!link && !button)return
+    if(!link)return
     if(event.type==='keydown' && (!link || !['Enter',' '].includes(event.key)))return
     event.preventDefault()
     event.stopImmediatePropagation()
-    if(button){
-      const bar=button.closest('.sponsorBar')
-      bar.dataset.ocDismissed='true'
-      if(bar.dataset.ocSlot)dismissed.add(bar.dataset.ocSlot)
-    }else show(indexOf(link),link)
+    show(indexOf(link),link)
   }
   function make(slot,index){
     const bar=el('div',null,'sponsorBar')
@@ -353,10 +372,7 @@ function sponsorShowcase(catalog) {
     const label=el('span')
     label.append(el('small','Sponsored'),el('strong',catalog[index][0]))
     link.append(image,label,el('span',campaigns[index][1]))
-    const x=el('button','×')
-    x.type='button'
-    x.setAttribute('aria-label','Dismiss sponsor')
-    bar.append(link,x)
+    bar.append(link)
     return bar
   }
   function refresh(){
@@ -368,7 +384,7 @@ function sponsorShowcase(catalog) {
     for(const [slot,position,preferred] of [['first',1,1],['middle',6,3],['last',12,6]]){
       const post=posts[position-1]
       let bar=extra.get(slot)
-      if(!post || (slot==='first' && primary) || dismissed.has(slot)){
+      if(!post || (slot==='first' && primary)){
         bar?.remove()
         extra.delete(slot)
         continue
@@ -409,97 +425,16 @@ function sponsorShowcase(catalog) {
 }
 function installOnlyCats() {
   const removeShowcase = sponsorShowcase(copy)
-  const removeSponsors = individualSponsors()
   const mobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ? mobileClips() : null
-  const clips = new Map()
   let previous = location.pathname
   let fromSite = false
   let activeAd
-  function prepare(video) {
-    video.defaultMuted = true
-    video.muted = true
-    video.playsInline = true
-    video.setAttribute('playsinline','')
-    video.preload = 'metadata'
-  }
-  function showLink(video) {
-    const frame = video.closest('.shortFrame')
-    if (!frame || (!video.paused && video.readyState >= 2) || !video.currentSrc && !video.src) return
-    let link = frame.querySelector('.ocOpenClip')
-    if (!link) {
-      link = document.createElement('a')
-      link.className = 'ocOpenClip'
-      link.textContent = 'Open video ↗'
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.style.cssText = 'position:absolute;top:16px;left:12px;z-index:3;background:#141420;color:white;padding:12px 14px;border-radius:24px;font:600 15px/20px system-ui'
-      frame.append(link)
-    }
-    link.href = video.currentSrc || video.src
-  }
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      const video = entry.target
-      if (!entry.isIntersecting) continue
-      prepare(video)
-      if (entry.intersectionRatio >= .65 && video.paused && !document.hidden) {
-        setTimeout(() => {if (video.isConnected && video.readyState < 2) showLink(video)},3500)
-        video.play().catch(() => showLink(video))
-      }
-    }
-  }, {threshold:[0,.65]})
-  function register(video) {
-    let timer
-    function watch() {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        if (video.paused || video.readyState < 2) showLink(video)
-      },3500)
-    }
-    function playing() {
-      clearTimeout(timer)
-      video.closest('.shortFrame')?.querySelector('.ocOpenClip')?.remove()
-    }
-    function failed() { showLink(video) }
-    function tapped() {
-      if (video.paused) {
-        prepare(video)
-        watch()
-      }
-    }
-    const frame = video.closest('.shortFrame')
-    function click(event) {
-      if (event.target === video || event.target.closest('.shortPlay')) tapped()
-    }
-    frame.addEventListener('click',click,true)
-    video.addEventListener('playing',playing)
-    video.addEventListener('error',failed)
-    video.addEventListener('waiting',watch)
-    observer.observe(video)
-    if (video.error) failed()
-    clips.set(video, () => {
-      observer.unobserve(video)
-      clearTimeout(timer)
-      frame.removeEventListener('click',click,true)
-      video.removeEventListener('playing',playing)
-      video.removeEventListener('error',failed)
-      video.removeEventListener('waiting',watch)
-      frame.querySelector('.ocOpenClip')?.remove()
-    })
-  }
   function refresh() {
     if (previous !== location.pathname) {
       fromSite = !previous.startsWith('/ads/')
       previous = location.pathname
     }
-    for (const [v,dispose] of clips) if (!v.isConnected) {
-      dispose()
-      clips.delete(v)
-    }
-    if (mobile) mobile.scan()
-    else document.querySelectorAll('.shortFrame video').forEach(v => {
-      if (!clips.has(v)) register(v)
-    })
+    mobile?.scan()
     const ad = location.pathname.startsWith('/ads/') ?
       [...document.querySelectorAll('.card')].find(c=>c.querySelector('small')?.textContent.trim() === 'Sponsored' && c.querySelector('.quote')) : null
     const brand = ad?.querySelector('h1')?.textContent.trim()
@@ -514,8 +449,8 @@ function installOnlyCats() {
     const close = document.createElement('button')
     close.type = 'button'
     close.setAttribute('aria-label','Close ad')
-    close.textContent = '×'
-    close.style.cssText = 'float:right;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;font:28px/1 system-ui;background:var(--soft);color:var(--mint);border:1px solid currentColor;cursor:pointer'
+    close.textContent = '← Back'
+    close.style.cssText = 'float:right;display:grid;place-items:center;width:86px;height:44px;padding:0;border-radius:12px;font:16px/1 system-ui;background:var(--soft);color:var(--mint);border:1px solid currentColor;cursor:pointer'
     close.onclick = () => {
       if (fromSite && history.length > 1) history.back()
       else location.replace('/')
@@ -543,12 +478,10 @@ function installOnlyCats() {
   changes.observe(document.body,{childList:true,subtree:true})
   refresh()
   return () => {
-    removeSponsors()
+
+    changes.disconnect()
     mobile?.dispose()
     removeShowcase()
-    changes.disconnect()
-    observer.disconnect()
-    for (const dispose of clips.values()) dispose()
     activeAd?.dispose()
   }
 }

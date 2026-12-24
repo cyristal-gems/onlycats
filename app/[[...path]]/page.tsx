@@ -1,7 +1,8 @@
 import type {Metadata} from 'next'
 import {notFound} from 'next/navigation'
 import App from '../App'
-import {cats,ads} from '../data.json'
+import data from '../data.json'
+const {cats,ads}=data
 type Props={params:Promise<{path?:string[]}>}
 const pages:Record<string,string>={'':'OnlyCats','feed':'Feed',explore:'Meet The Members',stories:'Cat Tales',clips:'Clips',live:'Clips',calendar:'Club Calendar',privacy:'Privacy Policy',terms:'Terms of Use',guidelines:'Community Guidelines',signup:'Apply For Membership',signin:'Sign In',notifications:'Notifications',settings:'Settings',admin:'Moderation',recover:'Account Recovery',reset:'Reset Password',saved:'Saved Posts',dashboard:'Creator Studio',subscriptions:'Cat Clubs',messages:'MeowMail',playroom:'Fan Groups',ads:'Sponsors',cat:'Profile'}
 const find=(name='')=>cats.find(c=>c.name.toLowerCase()===name.toLowerCase())
@@ -20,6 +21,6 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 export default async function Page({params}:Props){
  const {path=[]}=await params
  const [key='',arg,sub]=path
- if(!Object.hasOwn(pages,key)||key==='cat'&&(!find(arg)||path.length>3||sub&&!['members','photos'].includes(sub.toLowerCase()))||key==='ads'&&!ads.some(a=>a[0].toLowerCase().replace('+','plus')===arg)||path.length>1&&!['cat','ads','explore','stories','clips','live','playroom'].includes(key))notFound()
+ if(!Object.hasOwn(pages,key)||key==='cat'&&(!find(arg)||path.length>3||sub&&!['members','photos'].includes(sub.toLowerCase()))||key==='ads'&&!ads.some(a=>a[0].toLowerCase().replace('+','plus')===arg?.replace(/%20/gi,' '))||path.length>1&&!['cat','ads','explore','stories','clips','live','playroom'].includes(key))notFound()
  return <App/>
 }
