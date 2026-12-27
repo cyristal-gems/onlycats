@@ -1,5 +1,4 @@
 import {fresh,titles,calendar,earn,type Reward,type State} from './model'
-export const applicationEnd=Date.parse('2026-12-31T23:30:00-05:00')
 export const connected=process.env.NEXT_PUBLIC_APP_MODE==='connected'
 const base=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 export const missing=connected&&(!base||!key)
@@ -44,7 +43,7 @@ export async function localAccount(handle:string,password:string,signup:boolean)
  const digest=Array.from(new Uint8Array(bits)).join('-')
  if(signup){
  if(localStorage[key])throw Error('That username is already taken.')
- if(Date.now()>=applicationEnd||localStorage.ocApplicationsPaused==='yes')throw Error('Applications are closed.')
+ if(localStorage.ocApplicationsPaused==='yes')throw Error('Applications are closed.')
  localStorage['onlycats:'+id]=JSON.stringify({...fresh(),name:handle})
  localStorage[key]=JSON.stringify({salt,digest,status:'pending'})
  return

@@ -11,7 +11,7 @@ import threads from './threads.json'
 import data from './data.json'
 const {cats,ads}=data
 import {clubCalendar,birthdayList,recommendations,trendPool,trendPicks,memberOfMonth,pollGroup,pollLaunch,pollPhotos,dispatches,journals,storySchedule,groupPeriod,groupResults,storyChoice,castStoryVote,fresh,active,day,purchase,calendar,rewardKey,awards,titles,type Reward,type State,type Photo} from './model'
-import {applicationEnd,connected,missing,read,write,media,request,spend,stateKey,localAccount,reward} from './store'
+import {connected,missing,read,write,media,request,spend,stateKey,localAccount,reward} from './store'
 const tagline='A little mischief. A lot of whiskers.'
 const links=[['/explore','Explore'],['/dashboard','Create'],['/messages','Inbox'],['/settings','Profile'],['/stories','Cat Tales'],['/saved','Saved'],['/subscriptions','Cat clubs'],['/notifications','Notifications'],['/admin','Moderation']]
 const plans=['Public','Kitten Club','Biscuit Bakers','Chief Treat Tester']
@@ -520,11 +520,21 @@ const [plan,offer]=useState(-1),[charge,ask]=useState<{key:string,n:number,title
 const [editing,edit]=useState<Photo|null>(null),[preview,previewImage]=useState(''),[days,period]=useState(7)
 const busy=useRef(false),touch=useRef(0)
 const idx=view,flags=s.flags
-const [deadline,closeAt]=useState(0),[applied,submitted]=useState(false)
+const [intake,setIntake]=useState<'loading'|'open'|'paused'|'error'>('loading')
+const [applied,submitted]=useState(false)
 useEffect(()=>{
- if(connected){if(path==='/signup')request('/rest/v1/rpc/application_deadline',{}).then(x=>closeAt(x==='infinity'?applicationEnd:Math.min(applicationEnd,Date.parse(x)))).catch(()=>closeAt(-1))}
- else closeAt(localStorage.ocApplicationsPaused==='yes'?0:applicationEnd)
  submitted(false)
+ if(!connected){
+  setIntake(localStorage.ocApplicationsPaused==='yes'?'paused':'open')
+  return
+ }
+ if(path!=='/signup')return
+ let active=true
+ setIntake('loading')
+ request('/rest/v1/rpc/application_deadline',{}).then(value=>{
+  if(active)setIntake(value==='infinity'||Date.parse(value)>Date.now()?'open':'paused')
+ }).catch(()=>{if(active)setIntake('error')})
+ return ()=>{active=false}
 },[path])
 const [canReview,setCanReview]=useState(false)
 async function init(){
@@ -734,10 +744,10 @@ try{await media(photo.id,preview);await save({...s,name:handle,photos:[photo,...
 function auth(){
 if(!connected&&!offlineCopy)return <section className="card authBox"><h1>Membership is offline</h1><p>Online accounts are unavailable in this preview. You can still explore the club.</p><Link className="btn primary" href="/explore">Explore Members</Link></section>
 const reset=page==='reset',recover=page==='recover',signup=page==='signup',label=reset?'Reset password':recover?'Recover account':signup?'Apply For Membership':'Sign in'
-const open=deadline>Date.now()
-const notice=<><small className="clubLabel">OnlyCats membership</small><h1>{open?'Apply For Membership':'Applications closed'}</h1>{open&&<p>The deadline for membership applications is December 31, 2026 at 23:30 EST. We review every request before granting access.</p>}</>
-if(signup&&applied)return <div className="card authBox"><h1>Application received</h1><p>{connected?'Once approved, return here and select “Complete registration” with the same email.':'Your membership is under review. Sign in here once approved.'}</p><Link href="/">Back to the feed</Link></div>
-if(signup&&connected)return <section className="card authBox">{deadline<=0?<p>{deadline?'Application dates unavailable. Refresh to retry.':'Checking dates…'}</p>:notice}{open&&<form onSubmit={async e=>{e.preventDefault();try{await request('/rest/v1/rpc/apply_for_membership',{address:new FormData(e.currentTarget).get('email')});submitted(true)}catch{say('Application unavailable. Please try again later.')}}}><label>Email<input type="email" name="email" required maxLength={254}/></label><button className="primary">Request membership</button></form>}<details><summary>Already approved? Complete registration</summary><form onSubmit={async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);try{await request('/auth/v1/signup',{email:fd.get('email'),password:fd.get('password')});say('Check your email to confirm membership.')}catch{say('Check your approval and email address.')}}}><input required type="email" name="email" aria-label="Approved email" placeholder="Approved email"/><input required minLength={8} type="password" name="password" aria-label="New password" placeholder="New password"/><button>Complete Registration</button></form></details><Link href="/signin">Sign in</Link></section>
+const open=intake==='open'
+const notice=<><small className="clubLabel">OnlyCats membership</small><h1>{open?'Apply For Membership':'Applications paused'}</h1>{open&&<p>Apply anytime. We review and approve membership applications on a rolling basis.</p>}</>
+if(signup&&applied)return <div className="card authBox"><h1>Application received</h1><p>We review and approve membership applications on a rolling basis.</p><p>{connected?'Once approved, return here and select “Complete registration” with the same email.':'Your membership is under review. Sign in here once approved.'}</p><Link href="/">Back to the feed</Link></div>
+if(signup&&connected)return <section className="card authBox">{intake==='loading'?<p>Checking availability…</p>:intake==='error'?<p>Unable to check membership availability. Please refresh to try again.</p>:notice}{open&&<form onSubmit={async e=>{e.preventDefault();try{await request('/rest/v1/rpc/apply_for_membership',{address:new FormData(e.currentTarget).get('email')});submitted(true)}catch{say('Application unavailable. Please try again later.')}}}><label>Email<input type="email" name="email" required maxLength={254}/></label><button className="primary">Request membership</button></form>}<details><summary>Already approved? Complete registration</summary><form onSubmit={async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);try{await request('/auth/v1/signup',{email:fd.get('email'),password:fd.get('password')});say('Check your email to confirm membership.')}catch{say('Check your approval and email address.')}}}><input required type="email" name="email" aria-label="Approved email" placeholder="Approved email"/><input required minLength={8} type="password" name="password" aria-label="New password" placeholder="New password"/><button>Complete Registration</button></form></details><Link href="/signin">Sign in</Link></section>
 if(signup&&!open)return <div className="card authBox">{notice}<Link href="/signin">Sign in</Link></div>
 return <div className="card authBox">{signup?notice:<h1>{label}</h1>}{!connected?(recover||reset?<p>Local accounts stay on this browser and cannot be recovered by email.</p>:<><form onSubmit={async e=>{e.preventDefault()
 const form=e.currentTarget,handle=(form.elements.namedItem('handle') as HTMLInputElement).value.trim(),password=(form.elements.namedItem('password') as HTMLInputElement).value
@@ -768,7 +778,7 @@ async function cast(choice:number){
 }
 return <Club key={group+'-'+date} group={group} now={now} cast={cast} flags={flags} update={keys=>save({...s,flags:{...flags,...keys}})} signedIn={signedIn}/>
 }
-function reviewApplications(){return <section className="card"><h2>Membership applications</h2><p>Local review on this browser only.</p><button disabled={Date.now()>=applicationEnd} onClick={()=>{const closing=deadline>Date.now();localStorage.ocApplicationsPaused=closing?'yes':'no';closeAt(closing?0:applicationEnd)}}>{Date.now()>=applicationEnd?'Applications closed':deadline>Date.now()?'Close applications':'Reopen applications'}</button>
+function reviewApplications(){return <section className="card"><h2>Membership applications</h2><p>Local review on this browser only.</p><button onClick={()=>{const closing=intake==='open';localStorage.ocApplicationsPaused=closing?'yes':'no';setIntake(closing?'paused':'open')}}>{intake==='open'?'Pause applications':'Reopen applications'}</button>
 {Object.keys(localStorage).filter(k=>k.startsWith('oc.account.')&&JSON.parse(localStorage[k]).status==='pending').map(k=><div className="actions" key={k}>@{k.slice(11)}{['Approve','Decline'].map(a=><button key={a} onClick={()=>{const row=JSON.parse(localStorage[k]);if(row.status!=='pending')return;localStorage[k]=JSON.stringify({...row,status:a==='Approve'?'approved':'declined'});tick(Date.now());say('Review saved')}}>{a}</button>)}</div>)}</section>}
 function notificationList(compact:boolean){
  if(!signedIn)return <section className="welcomePanel guestMews"><img className="welcomePhoto" src="/join.webp" width="1774" height="887" alt="Three cats peeking over a sofa"/><div className="welcomeCopy"><small>Notifications</small><h2>Log in or Become A Member to catch the latest <em>mews</em></h2><div className="actions"><Link className="btn primary" href="/signin">Log in</Link><Link className="btn" href="/signup">Become a member</Link></div></div></section>
