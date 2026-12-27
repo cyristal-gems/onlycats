@@ -321,7 +321,7 @@ const policies={
 }
 function Policy({kind}:{kind:keyof typeof policies}){
  const [title,...sections]=policies[kind]
- return <article className="card policyPage"><h1>{title}</h1>{sections.map((line,j)=>j%2?<p key={j}>{line}</p>:<h2 key={j}>{line}</h2>)}<a href="mailto:cyrisjoseph@outlook.com">cyrisjoseph@outlook.com</a></article>
+ return <article className="card policyPage"><h1>{title}</h1>{sections.map((line,j)=>j%2?<p key={j}>{line}</p>:<h2 key={j}>{line}</h2>)}<p>Contact <a href="mailto:cyrisjoseph@outlook.com" style={{display:'inline',margin:0,fontSize:'inherit',textDecoration:'underline',textUnderlineOffset:'0.18em'}}>OnlyCatsHQ</a> for questions or concerns.</p></article>
 }
 function Trends({now,state,renderPost}:{now:number,state:State,renderPost:(p:typeof posts[number])=>ReactNode}){
  const [expanded,expand]=useState<number|null>(null)
